@@ -28,6 +28,7 @@ td,th{border:1px solid #ccc;padding:4px 1px}
 .tools{display:flex;gap:6px;flex-wrap:wrap}
 .tools button{font-size:14px;padding:8px 10px}
 .rg{display:inline-flex;vertical-align:middle;border:.08em solid currentColor;border-radius:50%;padding:.1em}
+.sq{border-radius:2px}
 .rg0{display:block;width:1.3em;height:1.3em;line-height:1.3em;text-align:center}
 </style></head><body>
 <header>
@@ -138,9 +139,10 @@ function bump(k, d) {
   else o.putt = Math.max(0, pu_(o) + d);
   save();
 }
-// 버디 1겹·이글 2겹·알바트로스 3겹 동그라미 (겹쳐서 동심원). 그 이하(콘도르)도 3겹
-const ring = o => { const n = Math.min(3, o.par - sc_(o)); let x = `<span class="rg0">${sc_(o)}</span>`;
-  for (let i = 0; i < n; i++) x = `<span class="rg">${x}</span>`; return x; };
+// 겹쳐 그리기: 버디○ 이글◎ 알바트로스 3겹○ / 보기□ 더블 2겹□ 트리플 이상 3겹□
+const ring = o => { const d = o.par - sc_(o), n = Math.min(3, Math.abs(d)), cls = d > 0 ? 'rg' : 'rg sq';
+  let x = `<span class="rg0">${sc_(o)}</span>`;
+  for (let i = 0; i < n; i++) x = `<span class="${cls}">${x}</span>`; return x; };
 // 안 건드린 홀 = 파 / 2퍼트로 간주 (null로 두면 파를 바꿔도 타수가 따라감)
 const sc_ = o => o.score ?? o.par, pu_ = o => o.putt ?? 2;
 function go(i) { h = (i + 18) % 18; render(); }
