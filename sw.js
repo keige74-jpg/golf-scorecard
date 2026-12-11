@@ -1,17 +1,22 @@
-// 필드(산속·전파 약함)에서도 바로 열리게: 저장해 둔 화면을 즉시 보여주고, 인터넷이 되면 뒤에서 새 버전을 받아둠.
-// ponytail: stale-while-revalidate — 앱을 고친 뒤엔 "두 번째 실행"부터 새 화면이 나옴.
-const CACHE = "golfcard";
+// 인터넷이 되면 항상 최신 화면, 필드에서 전파가 약하면 3초 뒤 저장해 둔 화면.
+// cache:'no-cache' = 브라우저가 들고 있는 옛 사본(깃허브는 10분 보관)을 쓰지 말고 서버에 확인하라는 뜻.
+const CACHE = "golfcard2";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: "reload"})))));
   self.skipWaiting();
 });
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, {ignoreSearch: true}).then(hit => {
-    const net = fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; });
-    return hit ? (net.catch(() => {}), hit) : net.catch(() => c.match("./index.html"));
-  })));
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    const net = fetch(e.request.url, {cache: "no-cache"}).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; });
+    const r = await Promise.race([net.catch(() => null), new Promise(ok => setTimeout(ok, 3000))]); // ponytail: 3초 넘으면 저장본
+    if (r) return r;
+    return (await c.match(e.request, {ignoreSearch: true})) || (await c.match("./index.html")) || net;
+  })());
 });

@@ -279,5 +279,7 @@ addEventListener('beforeinstallprompt', e => {
 });
 addEventListener('appinstalled', () => inst.style.display = 'none');
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+// 새 버전 장치가 자리 잡으면 화면을 한 번 새로 고침 → 껐다 켤 필요 없이 바로 최신 (처음 설치 때는 안 함)
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
 </script>
 </body></html>
