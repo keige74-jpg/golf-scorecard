@@ -97,6 +97,7 @@ let S = JSON.parse(localStorage.getItem(K) || 'null') || {rounds: [], books: {},
 let h = 0;
 navigator.storage?.persist?.(); // ponytail: 브라우저에 "이 데이터 지우지 마" 요청 — 스코어 증발 방지 1차 방어
 const R = () => S.rounds[S.cur];
+const today = () => new Date().toLocaleDateString('sv-SE'); // 휴대폰 현지 날짜 YYYY-MM-DD (toISOString은 세계시라 한국 오전 9시 전엔 어제 날짜가 됨)
 // 야디지북은 9홀 단위로 저장: "골프장|코스" (코스 이름 안 쓰면 OUT/IN)
 // → 27홀 골프장에서 챔피언+마스터, 마스터+레이크 어떤 조합으로 쳐도 각 코스 메모가 따라옴
 const sub = i => (i < 9 ? R().front : R().back) || (i < 9 ? 'OUT' : 'IN');
@@ -109,7 +110,7 @@ const store = () => localStorage.setItem(K, JSON.stringify(S)); // 입력할 때
 const save = () => { store(); render(); };
 
 function newRound() {
-  S.rounds.push({date: new Date().toISOString().slice(0, 10), course: '', holes: blank18(() => ({par: 4, score: null, putt: null}))});
+  S.rounds.push({date: today(), course: '', holes: blank18(() => ({par: 4, score: null, putt: null}))});
   S.cur = S.rounds.length - 1; h = 0; save();
 }
 function delRound() {
@@ -247,7 +248,7 @@ function renderStats() {
 function exportData() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'}));
-  a.download = `골프기록_백업_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `골프기록_백업_${today()}.json`;
   a.click();
   S.backupDone = S.rounds.filter(r => r.done).length; save();
 }
