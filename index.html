@@ -53,6 +53,7 @@ td,th{border:1px solid #ccc;padding:4px 1px}
   <div class="row par"><span>파</span><button onclick="setPar(3)">3</button><button onclick="setPar(4)">4</button><button onclick="setPar(5)">5</button><button onclick="setPar(6)">6</button></div>
   <div class="row"><span>타수</span><button onclick="bump('score',-1)">−</button><div class="v" id="sc"></div><button onclick="bump('score',1)">+</button></div>
   <div class="row"><span>퍼트</span><button onclick="bump('putt',-1)">−</button><div class="v" id="pt"></div><button onclick="bump('putt',1)">+</button></div>
+  <div class="row"><span style="width:auto">⛳ 첫 퍼트 거리 (m)</span><input id="pd" inputmode="decimal" placeholder="m" style="width:110px;text-align:center;font-size:20px" oninput="R().holes[h].pd=this.value.replace(/[^0-9.]/g,'');store()"></div>
   <hr>
   <b>📒 야디지 메모</b> <small>(골프장·코스별로 저장 — 다음 라운드에 자동 표시)</small>
   <div style="margin-top:6px"><input id="ds" inputmode="numeric" placeholder="거리 (m)" style="width:110px" oninput="book(h).dist=this.value;store()"></div>
@@ -180,7 +181,7 @@ function render() {
   dt.value = R().date; cs.value = R().course; mb.value = R().members || ''; nt.value = R().note || '';
   hn.textContent = `${named(h) ? sub(h) + ' ' + (h % 9 + 1) : (full18() ? R().front + ' ' : '') + (h + 1)}번 홀 · 파${o.par}`;
   document.querySelectorAll('.par button').forEach(x => x.classList.toggle('on', +x.textContent === o.par));
-  sc.textContent = sc_(o); pt.textContent = pu_(o);
+  sc.textContent = sc_(o); pd.value = o.pd || ''; pt.textContent = pu_(o);
   ds.value = b.dist; mm.value = b.memo;
   tb.innerHTML = half(0) + half(9);
   const t = sum(0, 18);
@@ -208,6 +209,8 @@ function renderStats() {
   L = P[0] === 'n' ? L.slice(0, +P.slice(1)) : P === 'all' ? L : L.filter(r => r.date.startsWith(P));
 
   const n = L.length, avg = x => n ? (x / n).toFixed(1) : '0', k = {bd: 0, par: 0, bo: 0, db: 0, p1: 0, p3: 0};
+  // 첫 퍼트 거리: 적은 홀만. 거리대별 [홀 수, 1퍼트로 끝낸 수]
+  let pdSum = 0, pdN = 0; const band = [[0, 0], [0, 0], [0, 0]];
   const byPar = {3: [0, 0], 4: [0, 0], 5: [0, 0], 6: [0, 0]};
   let S_ = 0, Pa = 0, Pu = 0;
   const rs = L.map(r => {
@@ -217,6 +220,8 @@ function renderStats() {
       s += sc_(o); p += o.par; Pu += u;
       k[d < 0 ? 'bd' : d === 0 ? 'par' : d === 1 ? 'bo' : 'db']++;
       if (u <= 1) k.p1++; if (u >= 3) k.p3++;
+      const m = parseFloat(o.pd);
+      if (m > 0) { pdSum += m; pdN++; const b = band[m <= 3 ? 0 : m <= 7 ? 1 : 2]; b[0]++; if (u === 1) b[1]++; }
       byPar[o.par][0] += sc_(o); byPar[o.par][1]++;
     }
     S_ += s; Pa += p; return {r, s, d: s - p};
@@ -232,6 +237,8 @@ function renderStats() {
     row('라운드당 버디 이하', avg(k.bd) + '개'), row('라운드당 파', avg(k.par) + '개'),
     row('라운드당 보기', avg(k.bo) + '개'), row('라운드당 더블 이상', avg(k.db) + '개'),
     row('라운드당 1퍼트 / 3퍼트+', avg(k.p1) + ' / ' + avg(k.p3)),
+    row('평균 첫 퍼트 거리', pdN ? (pdSum / pdN).toFixed(1) + 'm' : '-'),
+    row('1퍼트 성공률', ['3m 이하', '3~7m', '7m 넘게'].map((l, i) => `${l} ${band[i][0] ? Math.round(band[i][1] / band[i][0] * 100) + '%' : '-'}`).join('<br>')),
     ...[3, 4, 5].map(q => row(`파${q} 평균`, (byPar[q][1] ? byPar[q][0] / byPar[q][1] : 0).toFixed(2) + '타')),
     ...(byPar[6][1] ? [row('파6 평균', (byPar[6][0] / byPar[6][1]).toFixed(2) + '타')] : []),
   ].join('') + '</table>';
