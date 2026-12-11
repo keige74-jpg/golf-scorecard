@@ -42,6 +42,7 @@ td,th{border:1px solid #ccc;padding:4px 1px}
     <datalist id="cl2"></datalist>
   </div>
 </header>
+<div id="bk" onclick="exportData()" style="display:none;background:#fff3b0;margin:10px;padding:12px;border-radius:12px;font-weight:bold;text-align:center"></div>
 
 <div class="card">
   <div class="nav"><button onclick="go(h-1)">◀</button><b id="hn"></b><button onclick="go(h+1)">▶</button></div>
@@ -177,6 +178,10 @@ function render() {
   const t = sum(0, 18);
   dn.textContent = R().done ? '✅ 라운드 완료 · 통계 반영됨 (누르면 취소)' : '🏁 라운드 완료 — 누르면 통계에 반영';
   dn.style.background = R().done ? '#1f6f3f' : ''; dn.style.color = R().done ? '#fff' : '';
+  // 백업 알림: 마지막 백업 뒤 완료한 라운드가 3개 이상이면 표시
+  const nb = S.rounds.filter(r => r.done).length - (S.backupDone || 0);
+  bk.style.display = nb >= 3 ? '' : 'none';
+  bk.textContent = `💾 백업 안 한 라운드 ${nb}개 — 여기를 눌러 백업하세요`;
   renderStats();
   tt.textContent = `합계 ${t.s}타 (${sign(t.diff)}) · 퍼트 ${t.t}`;
 }
@@ -229,6 +234,7 @@ function exportData() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'}));
   a.download = `골프기록_백업_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
+  S.backupDone = S.rounds.filter(r => r.done).length; save();
 }
 function importData(f) {
   if (!f) return;
