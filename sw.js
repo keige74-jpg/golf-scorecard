@@ -7,8 +7,9 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: "reload"})))));
   self.skipWaiting();
 });
+// 주의: 같은 주소(keige74-jpg.github.io)에 영어·일본어 앱도 있음 → 내 캐시(golfcard*)만 지울 것
 self.addEventListener("activate", e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("golfcard") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
 ));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
