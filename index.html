@@ -45,6 +45,7 @@ td,th{border:1px solid #ccc;padding:4px 1px}
     <datalist id="cl2"></datalist>
   </div>
 </header>
+<div id="inst" style="display:none;background:#fff;margin:10px;padding:12px;border-radius:12px;border:2px solid #1f6f3f;text-align:center"></div>
 <div id="bk" onclick="exportData()" style="display:none;background:#fff3b0;margin:10px;padding:12px;border-radius:12px;font-weight:bold;text-align:center"></div>
 
 <div class="card">
@@ -254,6 +255,22 @@ function importData(f) {
 }
 
 if (!S.rounds.length) newRound(); else render();
+// 설치 안내: 카톡 등 앱 안 브라우저면 크롬으로 열기 버튼, 크롬이면 설치 버튼 (이미 설치돼 실행 중이면 안 보임)
+const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches;
+if (!standalone && /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua)) {
+  inst.style.display = '';
+  inst.innerHTML = '지금은 앱 안의 브라우저라 설치가 안 됩니다.<br><a href="intent://keige74-jpg.github.io/golf-scorecard/#Intent;scheme=https;package=com.android.chrome;end" style="display:inline-block;margin-top:8px;padding:10px 16px;background:#1f6f3f;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">크롬으로 열기</a>';
+} else if (!standalone && /SamsungBrowser/i.test(ua)) {
+  inst.style.display = '';
+  inst.innerHTML = '삼성 인터넷: 아래 메뉴 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b><br>(크롬에서 열면 앱 설치 버튼이 바로 나옵니다)';
+}
+let deferred;
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferred = e; inst.style.display = '';
+  inst.innerHTML = '<button style="background:#1f6f3f;color:#fff;font-weight:bold;width:100%">📲 휴대폰에 앱으로 설치</button>';
+  inst.firstChild.onclick = () => deferred.prompt();
+});
+addEventListener('appinstalled', () => inst.style.display = 'none');
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body></html>
