@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>골프 스코어카드</title>
+<meta name="theme-color" content="#1f6f3f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+body{font-family:'Malgun Gothic',sans-serif;margin:0 auto;max-width:520px;background:#eef3ef;color:#222}
+header{background:#1f6f3f;color:#fff;padding:10px 12px}
+header .r{display:flex;gap:6px;margin-top:6px}
+input,select,textarea{font-size:16px;padding:7px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box}
+header input,header select{border:0;flex:1;min-width:0}
+.card{background:#fff;margin:10px;padding:12px;border-radius:12px;box-shadow:0 1px 3px #0002}
+.nav{display:flex;align-items:center;justify-content:space-between}
+.nav b{font-size:26px}
+button{font-size:17px;border:0;border-radius:10px;background:#e1ede4;padding:10px 14px}
+.row{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+.row span{font-size:18px;width:60px}
+.row .v{font-size:34px;font-weight:bold;width:70px;text-align:center}
+.row button{width:62px;height:62px;font-size:30px}
+.par button.on{background:#1f6f3f;color:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px;text-align:center;margin-bottom:8px}
+td,th{border:1px solid #ccc;padding:4px 1px}
+.cur{background:#fff3b0}
+.tot{font-size:18px;text-align:center;font-weight:bold}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{font-size:14px;padding:8px 10px}
+</style></head><body>
+<header>
+  <b>⛳ 골프 스코어카드</b>
+  <div class="r"><select id="rs" onchange="S.cur=+this.value;h=0;save()"></select></div>
+  <div class="r">
+    <input type="date" id="dt" oninput="R().date=this.value;store()">
+    <input id="cs" list="cl" placeholder="골프장 이름" onchange="setCourse(this.value)">
+    <datalist id="cl"></datalist>
+  </div>
+  <div class="r">
+    <input id="f1" list="cl2" placeholder="전반 코스 (예: 챔피언)" onchange="setFront(this.value)">
+    <input id="f2" list="cl2" placeholder="후반 코스 (예: 마스터)" onchange="R().back=this.value.trim();applyBook()">
+    <datalist id="cl2"></datalist>
+  </div>
+</header>
+
+<div class="card">
+  <div class="nav"><button onclick="go(h-1)">◀</button><b id="hn"></b><button onclick="go(h+1)">▶</button></div>
+  <div class="row par"><span>파</span><button onclick="setPar(3)">3</button><button onclick="setPar(4)">4</button><button onclick="setPar(5)">5</button><button onclick="setPar(6)">6</button></div>
+  <div class="row"><span>타수</span><button onclick="bump('score',-1)">−</button><div class="v" id="sc"></div><button onclick="bump('score',1)">+</button></div>
+  <div class="row"><span>퍼트</span><button onclick="bump('putt',-1)">−</button><div class="v" id="pt"></div><button onclick="bump('putt',1)">+</button></div>
+  <hr>
+  <b>📒 야디지 메모</b> <small>(골프장·코스별로 저장 — 다음 라운드에 자동 표시)</small>
+  <div style="margin-top:6px"><input id="ds" inputmode="numeric" placeholder="거리 (m)" style="width:110px" oninput="book(h).dist=this.value;store()"></div>
+  <textarea id="mm" rows="3" style="width:100%;margin-top:6px" placeholder="예) 왼쪽 OB, 그린 뒤 경사, 드라이버 220m 지점 벙커" oninput="book(h).memo=this.value;store()"></textarea>
+</div>
+
+<div class="card">
+  <div id="tb"></div>
+  <div class="tot" id="tt"></div>
+  <button id="dn" style="width:100%;margin-top:8px" onclick="R().done=!R().done;save()"></button>
+</div>
+
+<div class="card">
+  <b>👥 함께한 멤버</b>
+  <input id="mb" style="width:100%;margin-top:6px" placeholder="예) 김부장, 이과장, 박대리" oninput="R().members=this.value;store()">
+  <b style="display:block;margin-top:10px">📝 라운드 메모</b>
+  <textarea id="nt" rows="4" style="width:100%;margin-top:6px" placeholder="예) 날씨, 내기 결과, 캐디피, 다음에 고칠 점" oninput="R().note=this.value;store()"></textarea>
+</div>
+
+<div class="card">
+  <b>📊 통계</b>
+  <div style="display:flex;gap:6px;margin:6px 0">
+    <select id="sp" style="flex:1" onchange="S.statP=this.value;save()"></select>
+    <select id="sg" style="flex:1" onchange="S.statC=this.value;save()"></select>
+  </div>
+  <div id="st"></div>
+</div>
+
+<div class="card tools">
+  <button onclick="newRound()">➕ 새 라운드</button>
+  <button onclick="delRound()">🗑 이 라운드 삭제</button>
+  <button onclick="exportData()">💾 백업 파일 저장</button>
+  <button onclick="document.getElementById('imp').click()">📂 백업 불러오기</button>
+  <input type="file" id="imp" accept=".json" hidden onchange="importData(this.files[0])">
+</div>
+
+<script>
+const K = 'golfcard';
+const blank18 = f => Array.from({length: 18}, f);
+let S = JSON.parse(localStorage.getItem(K) || 'null') || {rounds: [], books: {}, cur: 0};
+let h = 0;
+navigator.storage?.persist?.(); // ponytail: 브라우저에 "이 데이터 지우지 마" 요청 — 스코어 증발 방지 1차 방어
+const R = () => S.rounds[S.cur];
+// 야디지북은 9홀 단위로 저장: "골프장|코스" (코스 이름 안 쓰면 OUT/IN)
+// → 27홀 골프장에서 챔피언+마스터, 마스터+레이크 어떤 조합으로 쳐도 각 코스 메모가 따라옴
+const sub = i => (i < 9 ? R().front : R().back) || (i < 9 ? 'OUT' : 'IN');
+// 전반=후반 같은 이름이면 18홀짜리 한 코스 → 앞/뒤 9홀을 따로 저장 (마스터·OUT / 마스터·IN)
+const full18 = () => R().front && R().front === R().back;
+const bkey = i => (R().course || '(이름없음)') + '|' + (full18() ? R().front + (i < 9 ? '·OUT' : '·IN') : sub(i));
+const named = i => (i < 9 ? R().front : R().back) && !full18(); // 9홀 코스 이름으로 표시할지
+const book = i => (S.books[bkey(i)] ||= Array.from({length: 9}, () => ({par: 4, dist: '', memo: ''})))[i % 9];
+const store = () => localStorage.setItem(K, JSON.stringify(S)); // 입력할 때마다 즉시 저장
+const save = () => { store(); render(); };
+
+function newRound() {
+  S.rounds.push({date: new Date().toISOString().slice(0, 10), course: '', holes: blank18(() => ({par: 4, score: null, putt: null}))});
+  S.cur = S.rounds.length - 1; h = 0; save();
+}
+function delRound() {
+  if (!confirm('이 라운드 기록을 삭제할까요?')) return;
+  S.rounds.splice(S.cur, 1);
+  if (!S.rounds.length) return newRound();
+  S.cur = S.rounds.length - 1; save();
+}
+function setCourse(v) {
+  R().course = v.trim();
+  // 다녀온 골프장이면 지난번 전반/후반 코스를 자동으로 채움
+  const last = S.rounds.filter(r => r !== R() && r.course === R().course).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (last) { R().front = last.front; R().back = last.back; }
+  applyBook();
+}
+function setFront(v) {
+  const old = R().front; R().front = v.trim();
+  if (!R().back || R().back === old) R().back = R().front; // 후반이 비었거나 같았으면 같이 바꿈 (18홀 코스)
+  applyBook();
+}
+function applyBook() { // 다녀온 골프장·코스면 파 자동 채움
+  R().holes.forEach((o, i) => { const b = S.books[bkey(i)]; if (b) o.par = b[i % 9].par; });
+  save();
+}
+function setPar(p) { R().holes[h].par = p; book(h).par = p; save(); }
+function bump(k, d) {
+  const o = R().holes[h];
+  if (k === 'score') o.score = Math.max(1, sc_(o) + d);
+  else o.putt = Math.max(0, pu_(o) + d);
+  save();
+}
+// 안 건드린 홀 = 파 / 2퍼트로 간주 (null로 두면 파를 바꿔도 타수가 따라감)
+const sc_ = o => o.score ?? o.par, pu_ = o => o.putt ?? 2;
+function go(i) { h = (i + 18) % 18; render(); }
+
+function sum(a, b) {
+  let p = 0, s = 0, t = 0;
+  for (const o of R().holes.slice(a, b)) { p += o.par; s += sc_(o); t += pu_(o); }
+  return {p, s, t, diff: s - p};
+}
+const sign = d => d > 0 ? '+' + d : d === 0 ? 'E' : d;
+function half(a) {
+  const H = R().holes, x = sum(a, a + 9);
+  let r = ['<tr><th>홀</th>', '<tr><th>파</th>', '<tr><th>타수</th>', '<tr><th>퍼트</th>'];
+  for (let i = a; i < a + 9; i++) {
+    const o = H[i], c = i === h ? ' class="cur"' : '';
+    const col = sc_(o) < o.par ? '#d22' : sc_(o) > o.par ? '#0050c0' : '#222';
+    r[0] += `<th${c} onclick="go(${i})">${i + 1}</th>`;
+    r[1] += `<td${c}>${o.par}</td>`;
+    r[2] += `<td${c} style="color:${col};font-weight:bold">${sc_(o)}</td>`;
+    r[3] += `<td${c}>${pu_(o)}</td>`;
+  }
+  r[0] += `<th>${named(a) ? sub(a) : a ? 'IN' : 'OUT'}</th></tr>`; r[1] += `<td>${x.p}</td></tr>`;
+  r[2] += `<td><b>${x.s}</b></td></tr>`; r[3] += `<td>${x.t}</td></tr>`;
+  return '<table>' + r.join('') + '</table>';
+}
+
+function render() {
+  const o = R().holes[h], b = book(h);
+  rs.innerHTML = S.rounds.map((r, i) => `<option value="${i}"${i === S.cur ? ' selected' : ''}>${r.date} ${r.course || '(골프장 미입력)'}${r.front || r.back ? ` (${r.front || '-'}/${r.back || '-'})` : ''}</option>`).join('');
+  const keys = Object.keys(S.books).map(k => k.split('|'));
+  cl.innerHTML = [...new Set(keys.map(k => k[0]))].map(k => `<option value="${k}">`).join('');
+  cl2.innerHTML = [...new Set(keys.filter(k => k[0] === R().course && !['OUT', 'IN'].includes(k[1])).map(k => k[1].split('·')[0]))].map(k => `<option value="${k}">`).join('');
+  f1.value = R().front || ''; f2.value = R().back || '';
+  dt.value = R().date; cs.value = R().course; mb.value = R().members || ''; nt.value = R().note || '';
+  hn.textContent = `${named(h) ? sub(h) + ' ' + (h % 9 + 1) : (full18() ? R().front + ' ' : '') + (h + 1)}번 홀 · 파${o.par}`;
+  document.querySelectorAll('.par button').forEach(x => x.classList.toggle('on', +x.textContent === o.par));
+  sc.textContent = sc_(o); pt.textContent = pu_(o);
+  ds.value = b.dist; mm.value = b.memo;
+  tb.innerHTML = half(0) + half(9);
+  const t = sum(0, 18);
+  dn.textContent = R().done ? '✅ 라운드 완료 · 통계 반영됨 (누르면 취소)' : '🏁 라운드 완료 — 누르면 통계에 반영';
+  dn.style.background = R().done ? '#1f6f3f' : ''; dn.style.color = R().done ? '#fff' : '';
+  renderStats();
+  tt.textContent = `합계 ${t.s}타 (${sign(t.diff)}) · 퍼트 ${t.t}`;
+}
+
+// 통계: '라운드 완료'를 누른 라운드만 (치는 중이거나 빈 라운드 제외)
+function renderStats() {
+  const played = S.rounds.filter(r => r.done);
+  const years = [...new Set(played.map(r => r.date.slice(0, 4)))].sort().reverse();
+  const courses = [...new Set(played.map(r => r.course).filter(Boolean))].sort();
+  const P = S.statP || 'n5', C = courses.includes(S.statC) ? S.statC : '';
+  const opt = (v, label, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
+  sp.innerHTML = [['n5', '최근 5경기'], ['n10', '최근 10경기'], ['n20', '최근 20경기'], ...years.map(y => [y, y + '년 전체']), ['all', '전체 기간']].map(([v, l]) => opt(v, l, P)).join('');
+  sg.innerHTML = opt('', '모든 골프장', C) + courses.map(c => opt(c, c, C)).join('');
+
+  let L = played.filter(r => !C || r.course === C).sort((a, b) => b.date.localeCompare(a.date));
+  L = P[0] === 'n' ? L.slice(0, +P.slice(1)) : P === 'all' ? L : L.filter(r => r.date.startsWith(P));
+
+  const n = L.length, avg = x => n ? (x / n).toFixed(1) : '0', k = {bd: 0, par: 0, bo: 0, db: 0, p1: 0, p3: 0};
+  const byPar = {3: [0, 0], 4: [0, 0], 5: [0, 0], 6: [0, 0]};
+  let S_ = 0, Pa = 0, Pu = 0;
+  const rs = L.map(r => {
+    let s = 0, p = 0;
+    for (const o of r.holes) {
+      const d = sc_(o) - o.par, u = pu_(o);
+      s += sc_(o); p += o.par; Pu += u;
+      k[d < 0 ? 'bd' : d === 0 ? 'par' : d === 1 ? 'bo' : 'db']++;
+      if (u <= 1) k.p1++; if (u >= 3) k.p3++;
+      byPar[o.par][0] += sc_(o); byPar[o.par][1]++;
+    }
+    S_ += s; Pa += p; return {r, s, d: s - p};
+  });
+  const best = rs.reduce((a, b) => !a || b.s < a.s ? b : a, null), worst = rs.reduce((a, b) => !a || b.s > a.s ? b : a, null);
+  const nm = x => !x ? '-' : `${x.s}타 (${sign(x.d)}) <small>${x.r.date} ${x.r.course}</small>`;
+  const row = (a, b) => `<tr><th style="text-align:left">${a}</th><td style="text-align:left">${b}</td></tr>`;
+  st.innerHTML = '<table>' + [
+    row('경기 수', n + '경기'),
+    row('평균 타수', n ? `<b>${avg(S_)}</b>타 (${sign(+avg(S_ - Pa))})` : '0타'),
+    row('베스트', nm(best)), row('워스트', nm(worst)),
+    row('평균 퍼트', avg(Pu) + '개 · 홀당 ' + (n ? Pu / n / 18 : 0).toFixed(2)),
+    row('라운드당 버디 이하', avg(k.bd) + '개'), row('라운드당 파', avg(k.par) + '개'),
+    row('라운드당 보기', avg(k.bo) + '개'), row('라운드당 더블 이상', avg(k.db) + '개'),
+    row('라운드당 1퍼트 / 3퍼트+', avg(k.p1) + ' / ' + avg(k.p3)),
+    ...[3, 4, 5].map(q => row(`파${q} 평균`, (byPar[q][1] ? byPar[q][0] / byPar[q][1] : 0).toFixed(2) + '타')),
+    ...(byPar[6][1] ? [row('파6 평균', (byPar[6][0] / byPar[6][1]).toFixed(2) + '타')] : []),
+  ].join('') + '</table>';
+}
+
+function exportData() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'}));
+  a.download = `골프기록_백업_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+}
+function importData(f) {
+  if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t);
+    if (!Array.isArray(d.rounds) || !d.rounds.length) return alert('백업 파일이 아닙니다.');
+    if (!confirm(`백업의 라운드 ${d.rounds.length}개로 지금 기록을 바꿀까요?`)) return;
+    S = d; S.cur = S.rounds.length - 1; h = 0; save();
+  }).catch(() => alert('파일을 읽지 못했습니다.'));
+}
+
+if (!S.rounds.length) newRound(); else render();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body></html>
