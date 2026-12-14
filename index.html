@@ -20,7 +20,13 @@ button{font-size:17px;border:0;border-radius:10px;background:#e1ede4;padding:10p
 .row>span{font-size:18px;width:60px}
 .row .v{font-size:34px;font-weight:bold;width:70px;text-align:center}
 .row button{width:62px;height:62px;font-size:30px}
+.par button{width:48px;height:42px;font-size:20px;background:#f1f1f1;color:#888}
 .par button.on{background:#1f6f3f;color:#fff}
+.par>span{font-size:15px;color:#666}
+.quick{display:flex;gap:4px}
+.quick button{flex:1;padding:6px 0;font-size:13px;line-height:1.3}
+.quick button b{font-size:20px;display:block}
+.quick button.on{background:#ffd84d}
 table{border-collapse:collapse;width:100%;font-size:13px;text-align:center;margin-bottom:8px}
 td,th{border:1px solid #ccc;padding:4px 1px}
 .cur{background:#fff3b0}
@@ -33,7 +39,7 @@ td,th{border:1px solid #ccc;padding:4px 1px}
 </style></head><body>
 <header>
   <b>⛳ 골프 스코어카드</b>
-  <div class="r"><select id="rs" onchange="S.cur=+this.value;h=0;save()"></select></div>
+  <div class="r"><select id="rs" onchange="S.cur=+this.value;h=R().h||0;save()"></select></div>
   <div class="r">
     <input type="date" id="dt" oninput="R().date=this.value;store()">
     <input id="cs" list="cl" placeholder="골프장 이름" onchange="setCourse(this.value)">
@@ -50,8 +56,10 @@ td,th{border:1px solid #ccc;padding:4px 1px}
 
 <div class="card">
   <div class="nav"><button onclick="go(h-1)">◀</button><b id="hn"></b><button onclick="go(h+1)">▶</button></div>
-  <div class="row par"><span>파</span><button onclick="setPar(3)">3</button><button onclick="setPar(4)">4</button><button onclick="setPar(5)">5</button><button onclick="setPar(6)">6</button></div>
+  <div class="row par"><span>파 지정</span><button onclick="setPar(3)">3</button><button onclick="setPar(4)">4</button><button onclick="setPar(5)">5</button><button onclick="setPar(6)">6</button></div>
+  <hr>
   <div class="row"><span>타수</span><button onclick="bump('score',-1)">−</button><div class="v" id="sc"></div><button onclick="bump('score',1)">+</button></div>
+  <div class="quick" id="qk"></div>
   <div class="row"><span>퍼트</span><button onclick="bump('putt',-1)">−</button><div class="v" id="pt"></div><button onclick="bump('putt',1)">+</button></div>
   <div class="row"><span style="width:auto">⛳ 첫 퍼트 거리 (yd)</span><input id="pd" inputmode="decimal" placeholder="yd" style="width:110px;text-align:center;font-size:20px" oninput="R().holes[h].pd=this.value.replace(/[^0-9.]/g,'');store()"></div>
   <hr>
@@ -135,20 +143,29 @@ function applyBook() { // 다녀온 골프장·코스면 파 자동 채움
   R().holes.forEach((o, i) => { const b = S.books[bkey(i)]; if (b) o.par = b[i % 9].par; });
   save();
 }
-function setPar(p) { R().holes[h].par = p; book(h).par = p; save(); }
+// 파는 한 번 정한 뒤(또는 타수를 넣은 뒤)엔 확인을 받고 바꿈 — 타수 5를 넣으려다 파 '5' 버튼을 눌러 파가 바뀌는 사고 방지
+function setPar(p) {
+  const o = R().holes[h];
+  if (p === o.par) return;
+  if ((o.parSet || o.score != null) && !confirm(`이 홀의 파를 ${o.par} → ${p}(으)로 바꿀까요?\n\n타수를 넣으시려면 '취소' 후 아래 타수 버튼을 쓰세요.`)) return;
+  o.par = p; o.parSet = true; book(h).par = p; save();
+}
 function bump(k, d) {
   const o = R().holes[h];
   if (k === 'score') o.score = Math.max(1, sc_(o) + d);
   else o.putt = Math.max(0, pu_(o) + d);
   save();
 }
+function setScore(v) { R().holes[h].score = v; save(); }
+const QK = [[-2, '이글'], [-1, '버디'], [0, '파'], [1, '보기'], [2, '더블'], [3, '트리플']];
 // 겹쳐 그리기: 버디○ 이글◎ 알바트로스 3겹○ / 보기□ 더블 2겹□ 트리플 이상 3겹□
 const ring = o => { const d = o.par - sc_(o), n = Math.min(3, Math.abs(d)), cls = d > 0 ? 'rg' : 'rg sq';
   let x = `<span class="rg0">${sc_(o)}</span>`;
   for (let i = 0; i < n; i++) x = `<span class="${cls}">${x}</span>`; return x; };
 // 안 건드린 홀 = 파 / 2퍼트로 간주 (null로 두면 파를 바꿔도 타수가 따라감)
 const sc_ = o => o.score ?? o.par, pu_ = o => o.putt ?? 2;
-function go(i) { h = (i + 18) % 18; render(); }
+// 지금 보던 홀을 라운드에 저장 → 폰이 화면을 껐다 켜며 앱을 새로 띄워도 그 홀로 돌아옴
+function go(i) { h = (i + 18) % 18; R().h = h; save(); }
 
 function sum(a, b) {
   let p = 0, s = 0, t = 0;
@@ -182,6 +199,7 @@ function render() {
   dt.value = R().date; cs.value = R().course; mb.value = R().members || ''; nt.value = R().note || '';
   hn.textContent = `${named(h) ? sub(h) + ' ' + (h % 9 + 1) : (full18() ? R().front + ' ' : '') + (h + 1)}번 홀 · 파${o.par}`;
   document.querySelectorAll('.par button').forEach(x => x.classList.toggle('on', +x.textContent === o.par));
+  qk.innerHTML = QK.filter(([d]) => o.par + d >= 1).map(([d, l]) => `<button class="${o.score === o.par + d ? 'on' : ''}" onclick="setScore(${o.par + d})"><b>${o.par + d}</b>${l}</button>`).join('');
   sc.textContent = sc_(o); pd.value = o.pd || ''; pt.textContent = pu_(o);
   ds.value = b.dist; mm.value = b.memo;
   tb.innerHTML = half(0) + half(9);
@@ -258,11 +276,11 @@ function importData(f) {
     const d = JSON.parse(t);
     if (!Array.isArray(d.rounds) || !d.rounds.length) return alert('백업 파일이 아닙니다.');
     if (!confirm(`백업의 라운드 ${d.rounds.length}개로 지금 기록을 바꿀까요?`)) return;
-    S = d; S.cur = S.rounds.length - 1; h = 0; save();
+    S = d; S.cur = S.rounds.length - 1; h = R().h || 0; save();
   }).catch(() => alert('파일을 읽지 못했습니다.'));
 }
 
-if (!S.rounds.length) newRound(); else render();
+if (!S.rounds.length) newRound(); else { h = R().h || 0; render(); }
 // 설치 안내: 카톡 등 앱 안 브라우저면 크롬으로 열기 버튼, 크롬이면 설치 버튼 (이미 설치돼 실행 중이면 안 보임)
 const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches;
 if (!standalone && /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua)) {
