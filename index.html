@@ -282,8 +282,20 @@ function importData(f) {
 
 if (!S.rounds.length) newRound(); else { h = R().h || 0; render(); }
 // 설치 안내: 카톡 등 앱 안 브라우저면 크롬으로 열기 버튼, 크롬이면 설치 버튼 (이미 설치돼 실행 중이면 안 보임)
-const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches;
-if (!standalone && /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua)) {
+const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+const btn = 'display:inline-block;margin-top:8px;padding:10px 16px;background:#1f6f3f;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold';
+// 아이폰: 크롬 열기(안드로이드 전용 intent)가 안 먹음 → 카톡은 사파리로 내보내기, 사파리에선 '홈 화면에 추가' 안내
+if (!standalone && ios && inApp) {
+  inst.style.display = '';
+  inst.innerHTML = /KAKAOTALK/i.test(ua)
+    ? `지금은 카카오톡 안이라 설치가 안 됩니다.<br><a href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}" style="${btn}">사파리로 열기</a>`
+    : '지금은 앱 안의 브라우저라 설치가 안 됩니다.<br>화면 아래·위의 메뉴(<b>⋯</b> 또는 <b>나침반</b>)에서 <b>Safari로 열기</b>를 눌러 주세요.';
+} else if (!standalone && ios) {
+  inst.style.display = '';
+  inst.innerHTML = '📲 <b>아이폰에 앱으로 설치</b><br>화면 아래 <b>공유 버튼</b>(네모에 위쪽 화살표 <b>⬆︎</b>)<br>→ 아래로 내려 <b>홈 화면에 추가</b> → 오른쪽 위 <b>추가</b>';
+} else if (!standalone && inApp) {
   inst.style.display = '';
   inst.innerHTML = '지금은 앱 안의 브라우저라 설치가 안 됩니다.<br><a href="intent://keige74-jpg.github.io/golf-scorecard/#Intent;scheme=https;package=com.android.chrome;end" style="display:inline-block;margin-top:8px;padding:10px 16px;background:#1f6f3f;color:#fff;border-radius:10px;text-decoration:none;font-weight:bold">크롬으로 열기</a>';
 } else if (!standalone && /SamsungBrowser/i.test(ua)) {
