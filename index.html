@@ -290,7 +290,9 @@ const btn = 'display:inline-block;margin-top:8px;padding:10px 16px;background:#1
 if (!standalone && ios && inApp) {
   inst.style.display = '';
   inst.innerHTML = /KAKAOTALK/i.test(ua)
-    ? `지금은 카카오톡 안이라 설치가 안 됩니다.<br><a href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}" style="${btn}">사파리로 열기</a>`
+    ? `지금은 카카오톡 안이라 설치가 안 됩니다.<br><a href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}" style="${btn}">사파리로 열기</a>
+       <button style="${btn};border:0" onclick="navigator.clipboard.writeText(location.origin+location.pathname).then(()=>alert('주소를 복사했습니다.\\n사파리를 열고 주소창에 붙여넣기 하세요.'),()=>prompt('이 주소를 길게 눌러 복사하세요',location.origin+location.pathname))">주소 복사</button>
+       <br><small>안 넘어가면: 오른쪽 아래 <b>⋯</b> → <b>다른 브라우저로 열기</b></small>`
     : '지금은 앱 안의 브라우저라 설치가 안 됩니다.<br>화면 아래·위의 메뉴(<b>⋯</b> 또는 <b>나침반</b>)에서 <b>Safari로 열기</b>를 눌러 주세요.';
 } else if (!standalone && ios) {
   inst.style.display = '';
